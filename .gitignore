@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual Environment
+.venv/
+
+# IDE
+.idea/
+*.iml
+
+# Data storage
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python version
+.python-version

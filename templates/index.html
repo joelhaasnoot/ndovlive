@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NDOV Live Feed</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/atom-one-dark.min.css">
+    <style>
+        :root {
+            --bg-deep: #0a0e17;
+            --bg-panel: #111827;
+            --bg-card: #1a2235;
+            --bg-card-hover: #1f2a40;
+            --bg-elevated: #243049;
+            --border: #2a3550;
+            --border-light: #374160;
+            --text-primary: #e5e7eb;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+            --accent-amber: #f59e0b;
+            --accent-amber-dim: rgba(245, 158, 11, 0.15);
+            --accent-cyan: #06b6d4;
+            --accent-cyan-dim: rgba(6, 182, 212, 0.12);
+            --success: #10b981;
+            --success-dim: rgba(16, 185, 129, 0.15);
+            --error: #ef4444;
+            --error-dim: rgba(239, 68, 68, 0.15);
+            --mono: 'JetBrains Mono', 'Monaco', 'Menlo', monospace;
+            --sans: 'Outfit', -apple-system, sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--sans);
+            background: var(--bg-deep);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        /* Subtle grid background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(245, 158, 11, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(245, 158, 11, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ── Header ── */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.5rem;
+            height: 56px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .app-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .app-title .logo {
+            width: 10px;
+            height: 24px;
+            background: var(--accent-amber);
+            border-radius: 2px;
+        }
+
+        .app-title h1 {
+            font-family: var(--mono);
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .app-title h1 span {
+            color: var(--accent-amber);
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            transition: background 0.3s ease;
+        }
+
+        .status-dot.live {
+            background: var(--success);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+
+        .status-dot.error {
+            background: var(--error);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .msg-count {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: var(--bg-card);
+            padding: 0.3rem 0.7rem;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+        }
+
+        .msg-count strong {
+            color: var(--accent-amber);
+            font-weight: 500;
+        }
+
+        /* ── Tabs ── */
+        .tab-bar {
+            display: flex;
+            align-items: stretch;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            padding: 0 1.5rem;
+            gap: 0;
+            flex-shrink: 0;
+            overflow-x: auto;
+        }
+
+        .tab-button {
+            position: relative;
+            padding: 0.7rem 1.25rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            font-weight: 400;
+            color: var(--text-muted);
+            letter-spacing: 0.02em;
+            transition: color 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .tab-button:hover {
+            color: var(--text-secondary);
+        }
+
+        .tab-button.active {
+            color: var(--accent-amber);
+        }
+
+        .tab-button.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0.75rem;
+            right: 0.75rem;
+            height: 2px;
+            background: var(--accent-amber);
+            border-radius: 1px 1px 0 0;
+        }
+
+        /* ── Controls bar ── */
+        .controls-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 1.5rem;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .autoscroll-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .autoscroll-toggle .track {
+            width: 32px;
+            height: 18px;
+            border-radius: 9px;
+            background: var(--border-light);
+            position: relative;
+            transition: background 0.2s ease;
+        }
+
+        .autoscroll-toggle.on .track {
+            background: var(--accent-cyan);
+        }
+
+        .autoscroll-toggle .track::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: white;
+            transition: transform 0.2s ease;
+        }
+
+        .autoscroll-toggle.on .track::after {
+            transform: translateX(14px);
+        }
+
+        .autoscroll-toggle label {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .controls-right {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .clear-btn {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            background: none;
+            border: 1px solid var(--border);
+            padding: 0.3rem 0.65rem;
+            border-radius: 4px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            transition: all 0.15s ease;
+        }
+
+        .clear-btn:hover {
+            color: var(--text-secondary);
+            border-color: var(--border-light);
+            background: var(--bg-elevated);
+        }
+
+        /* ── Messages ── */
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+            list-style: none;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border-light) transparent;
+        }
+
+        .messages::-webkit-scrollbar { width: 6px; }
+        .messages::-webkit-scrollbar-track { background: transparent; }
+        .messages::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+
+        .message-item {
+            border-bottom: 1px solid var(--border);
+            animation: msg-in 0.2s ease-out;
+        }
+
+        @keyframes msg-in {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-header {
+            display: flex;
+            align-items: center;
+            padding: 0.6rem 1.5rem;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            gap: 1rem;
+        }
+
+        .message-header:hover {
+            background: var(--bg-card-hover);
+        }
+
+        .msg-time {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            flex-shrink: 0;
+            min-width: 72px;
+        }
+
+        .msg-envelope {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--accent-cyan);
+            background: var(--accent-cyan-dim);
+            padding: 0.15rem 0.5rem;
+            border-radius: 3px;
+            flex-shrink: 0;
+            max-width: 280px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .msg-summary {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .msg-truncated {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--accent-amber);
+            background: var(--accent-amber-dim);
+            padding: 0.1rem 0.4rem;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+
+        .msg-actions {
+            display: flex;
+            gap: 0.35rem;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .message-header:hover .msg-actions {
+            opacity: 1;
+        }
+
+        .msg-action-btn {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            padding: 0.2rem 0.5rem;
+            border-radius: 3px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: all 0.15s ease;
+        }
+
+        .msg-action-btn:hover {
+            color: var(--text-primary);
+            border-color: var(--border-light);
+        }
+
+        .expand-chevron {
+            color: var(--text-muted);
+            font-size: 0.65rem;
+            transition: transform 0.2s ease;
+            flex-shrink: 0;
+            width: 16px;
+            text-align: center;
+        }
+
+        .message-item.expanded .expand-chevron {
+            transform: rotate(90deg);
+            color: var(--accent-amber);
+        }
+
+        /* ── Expanded content ── */
+        .message-content {
+            display: none;
+            padding: 0 1.5rem 1rem 1.5rem;
+        }
+
+        .message-content.expanded {
+            display: block;
+        }
+
+        .xml-content {
+            border-radius: 6px;
+            font-size: 0.8rem;
+            line-height: 1.6;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            background: var(--bg-deep);
+        }
+
+        .xml-content pre {
+            margin: 0;
+            padding: 1rem 1.25rem;
+            font-family: var(--mono);
+        }
+
+        .xml-content code {
+            padding: 0;
+            font-family: inherit;
+            font-size: inherit;
+        }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            background: var(--success);
+            color: white;
+            padding: 0.6rem 1rem;
+            border-radius: 6px;
+            opacity: 0;
+            transform: translateY(-8px);
+            transition: all 0.25s ease;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ── Empty state ── */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            gap: 0.75rem;
+            padding: 4rem;
+        }
+
+        .empty-state .empty-icon {
+            width: 48px;
+            height: 48px;
+            border: 2px solid var(--border);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            animation: spin-slow 8s linear infinite;
+        }
+
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .empty-state p {
+            font-family: var(--mono);
+            font-size: 0.8rem;
+            letter-spacing: 0.03em;
+        }
+
+        /* ── Content area with sidebar ── */
+        .content-area {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .content-area .messages {
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* ── Filter sidebar ── */
+        .filter-panel {
+            width: 220px;
+            flex-shrink: 0;
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border-light) transparent;
+        }
+
+        .filter-panel::-webkit-scrollbar { width: 4px; }
+        .filter-panel::-webkit-scrollbar-track { background: transparent; }
+        .filter-panel::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 2px; }
+
+        .filter-section {
+            border-bottom: 1px solid var(--border);
+        }
+
+        .filter-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.6rem 0.75rem;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.15s;
+        }
+
+        .filter-section-header:hover {
+            background: var(--bg-card-hover);
+        }
+
+        .filter-section-title {
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .filter-section-toggle {
+            font-size: 0.55rem;
+            color: var(--text-muted);
+            transition: transform 0.2s;
+        }
+
+        .filter-section.collapsed .filter-section-toggle {
+            transform: rotate(-90deg);
+        }
+
+        .filter-section.collapsed .filter-items {
+            display: none;
+        }
+
+        .filter-items {
+            padding: 0.25rem 0 0.5rem 0;
+        }
+
+        .filter-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0.75rem;
+            cursor: pointer;
+            transition: background 0.1s;
+            user-select: none;
+        }
+
+        .filter-item:hover {
+            background: var(--bg-card-hover);
+        }
+
+        .filter-item input[type="checkbox"] {
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid var(--border-light);
+            border-radius: 3px;
+            background: transparent;
+            cursor: pointer;
+            flex-shrink: 0;
+            position: relative;
+            transition: all 0.15s;
+        }
+
+        .filter-item input[type="checkbox"]:checked {
+            background: var(--accent-cyan);
+            border-color: var(--accent-cyan);
+        }
+
+        .filter-item input[type="checkbox"]:checked::after {
+            content: '';
+            position: absolute;
+            top: 1px;
+            left: 4px;
+            width: 4px;
+            height: 7px;
+            border: solid var(--bg-deep);
+            border-width: 0 1.5px 1.5px 0;
+            transform: rotate(45deg);
+        }
+
+        .filter-item-label {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .filter-item-count {
+            font-family: var(--mono);
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .filter-actions {
+            padding: 0.5rem 0.75rem;
+            display: flex;
+            gap: 0.4rem;
+        }
+
+        .filter-action-btn {
+            font-family: var(--mono);
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            background: none;
+            border: 1px solid var(--border);
+            padding: 0.2rem 0.5rem;
+            border-radius: 3px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: all 0.15s;
+        }
+
+        .filter-action-btn:hover {
+            color: var(--text-secondary);
+            border-color: var(--border-light);
+        }
+
+        .message-item.filtered-out {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="app-title">
+                <div class="logo"></div>
+                <h1>NDOV <span>Live</span></h1>
+            </div>
+            <div class="header-status">
+                <div class="status-badge">
+                    <div id="statusDot" class="status-dot"></div>
+                    <span id="statusText">Idle</span>
+                </div>
+                <div id="messageCount" class="msg-count"><strong>0</strong> msgs</div>
+            </div>
+        </header>
+
+        <!-- Tabs -->
+        <nav class="tab-bar">
+            <button class="tab-button active" data-feed="bison">BISON KV6/KV15/KV17</button>
+            <button class="tab-button" data-feed="kv78turbo">KV78Turbo</button>
+            <button class="tab-button" data-feed="infoplus">NS InfoPlus</button>
+            <button class="tab-button" data-feed="siri">SIRI</button>
+            <button class="tab-button" data-feed="govi">Duitsland SIRI</button>
+        </nav>
+
+        <!-- Controls -->
+        <div class="controls-bar">
+            <div id="autoscrollToggle" class="autoscroll-toggle on" onclick="toggleAutoScroll()">
+                <div class="track"></div>
+                <label>Auto-scroll</label>
+            </div>
+            <div class="controls-right">
+                <button class="clear-btn" onclick="clearMessages()">Clear</button>
+            </div>
+        </div>
+
+        <!-- Content area: messages + filter sidebar -->
+        <div class="content-area">
+            <ul id="messages" class="messages">
+                <li class="empty-state" id="emptyState">
+                    <div class="empty-icon">&#x25C8;</div>
+                    <p>Waiting for messages&hellip;</p>
+                </li>
+            </ul>
+            <aside class="filter-panel" id="filterPanel">
+                <div class="filter-actions">
+                    <button class="filter-action-btn" onclick="selectAllFilters()">All</button>
+                    <button class="filter-action-btn" onclick="selectNoneFilters()">None</button>
+                </div>
+                <div class="filter-section" id="filterOperators">
+                    <div class="filter-section-header" onclick="this.parentElement.classList.toggle('collapsed')">
+                        <span class="filter-section-title">Operators</span>
+                        <span class="filter-section-toggle">&#x25BC;</span>
+                    </div>
+                    <div class="filter-items" id="operatorFilters"></div>
+                </div>
+                <div class="filter-section" id="filterTypes">
+                    <div class="filter-section-header" onclick="this.parentElement.classList.toggle('collapsed')">
+                        <span class="filter-section-title">Message Types</span>
+                        <span class="filter-section-toggle">&#x25BC;</span>
+                    </div>
+                    <div class="filter-items" id="typeFilters"></div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Copied to clipboard</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/xml.min.js"></script>
+
+    <script>
+        let currentWebSocket = null;
+        let currentFeed = null;
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const messages = document.getElementById('messages');
+        const messageCountEl = document.getElementById('messageCount');
+        const emptyState = document.getElementById('emptyState');
+        let messageCounter = 0;
+        let totalMessages = 0;
+        let autoScroll = true;
+
+        // Filter state: tracks seen operators/types with counts, and which are active
+        const knownOperators = {};  // { name: { count: 0, active: true } }
+        const knownTypes = {};      // { name: { count: 0, active: true } }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.addEventListener('click', () => switchToFeed(btn.dataset.feed));
+            });
+            switchToFeed('bison');
+        });
+
+        const switchToFeed = async (feedId) => {
+            if (currentWebSocket) {
+                currentWebSocket.close();
+                currentWebSocket = null;
+            }
+
+            messages.innerHTML = '';
+            totalMessages = 0;
+            messageCounter = 0;
+            messageCountEl.innerHTML = '<strong>0</strong> msgs';
+
+            // Re-add empty state
+            const empty = document.createElement('li');
+            empty.className = 'empty-state';
+            empty.id = 'emptyState';
+            empty.innerHTML = '<div class="empty-icon">&#x25C8;</div><p>Loading history&hellip;</p>';
+            messages.appendChild(empty);
+
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`[data-feed="${feedId}"]`).classList.add('active');
+
+            // Reset filters
+            for (const k in knownOperators) delete knownOperators[k];
+            for (const k in knownTypes) delete knownTypes[k];
+            renderFilters();
+
+            currentFeed = feedId;
+            setStatus('connecting');
+
+            // Load stored history
+            try {
+                const resp = await fetch(`/api/messages/${feedId}?limit=100`);
+                const history = await resp.json();
+                if (currentFeed === feedId && history.length > 0) {
+                    const empty = document.getElementById('emptyState');
+                    if (empty) empty.remove();
+                    // History is newest-first, append in order
+                    for (const msg of history) {
+                        trackEnvelope(msg.envelope);
+                        const el = createMessageElement(msg.content, msg.envelope, msg.truncated, msg.id, msg.timestamp);
+                        messages.appendChild(el);
+                        totalMessages++;
+                    }
+                    messageCountEl.innerHTML = `<strong>${totalMessages}</strong> msgs`;
+                }
+            } catch (e) {
+                console.error('Failed to load history:', e);
+            }
+
+            connectToFeed(feedId);
+        };
+
+        const setStatus = (state, label) => {
+            statusDot.className = 'status-dot';
+            if (state === 'live') {
+                statusDot.classList.add('live');
+                statusText.textContent = label || 'Live';
+            } else if (state === 'error') {
+                statusDot.classList.add('error');
+                statusText.textContent = label || 'Disconnected';
+            } else {
+                statusText.textContent = label || 'Connecting';
+            }
+        };
+
+        const connectToFeed = (feedId) => {
+            const ws = new WebSocket(`ws://${location.host}/ws/${feedId}`);
+            currentWebSocket = ws;
+
+            ws.onopen = () => {
+                if (currentWebSocket === ws) {
+                    setStatus('live', getFeedName(feedId));
+                }
+            };
+
+            ws.onclose = () => {
+                if (currentWebSocket === ws) setStatus('error', 'Disconnected');
+            };
+
+            ws.onerror = () => {
+                if (currentWebSocket === ws) setStatus('error', 'Connection failed');
+            };
+
+            ws.onmessage = (event) => {
+                if (currentWebSocket !== ws) return;
+                try {
+                    const data = JSON.parse(event.data);
+                    // Remove empty state on first message
+                    const empty = document.getElementById('emptyState');
+                    if (empty) empty.remove();
+
+                    trackEnvelope(data.envelope);
+                    const el = createMessageElement(data.content, data.envelope, data.truncated, data.id, data.timestamp);
+                    const scrollBefore = messages.scrollTop;
+                    messages.insertBefore(el, messages.firstChild);
+
+                    if (autoScroll) {
+                        messages.scrollTop = 0;
+                    } else {
+                        // Compensate for the inserted element to keep the view stable
+                        messages.scrollTop = scrollBefore + el.offsetHeight;
+                    }
+
+                    totalMessages++;
+                    messageCountEl.innerHTML = `<strong>${totalMessages}</strong> msgs`;
+
+                    if (messages.children.length > 100) {
+                        messages.removeChild(messages.lastChild);
+                    }
+                } catch (e) {
+                    console.error('Parse error:', e);
+                }
+            };
+        };
+
+        const getFeedName = (feedId) => ({
+            'bison': 'BISON',
+            'kv78turbo': 'KV78Turbo',
+            'infoplus': 'InfoPlus',
+            'siri': 'SIRI',
+            'govi': 'Duitsland SIRI'
+        }[feedId] || feedId);
+
+        const highlightXML = (xml) => {
+            const pre = document.createElement('pre');
+            const code = document.createElement('code');
+            code.className = 'language-xml';
+            code.textContent = xml;
+            pre.appendChild(code);
+            hljs.highlightElement(code);
+            return pre.outerHTML;
+        };
+
+        const getXMLSummary = (xml) => {
+            const trimmed = xml.replace(/^\s*<\?xml[^?]*\?>\s*/i, '').trim();
+            const firstLine = trimmed.split('\n')[0] || xml;
+            return firstLine.substring(0, 120);
+        };
+
+        const createMessageElement = (xmlData, envelope = '', truncated = false, serverId = null, serverTimestamp = null) => {
+            messageCounter++;
+            const messageId = `msg-${messageCounter}`;
+            let time;
+            if (serverTimestamp) {
+                const d = new Date(serverTimestamp);
+                time = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            } else {
+                time = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+            const summary = getXMLSummary(xmlData);
+
+            const { operator, type } = parseEnvelope(envelope);
+            const opOk = !operator || !knownOperators[operator] || knownOperators[operator].active;
+            const typeOk = !type || !knownTypes[type] || knownTypes[type].active;
+
+            const li = document.createElement('li');
+            li.className = 'message-item' + (!(opOk && typeOk) ? ' filtered-out' : '');
+            li.dataset.xml = xmlData;
+            li.dataset.envelope = envelope;
+            li.dataset.messageId = messageId;
+            if (serverId) li.dataset.serverId = serverId;
+
+            li.innerHTML = `
+                <div class="message-header" onclick="toggleMessage('${messageId}')">
+                    <span class="expand-chevron">&#x25B6;</span>
+                    <span class="msg-time">${time}</span>
+                    ${envelope ? `<span class="msg-envelope" title="${envelope}">${envelope}</span>` : ''}
+                    <span class="msg-summary">${summary}</span>
+                    ${truncated ? '<span class="msg-truncated">PREVIEW</span>' : ''}
+                    <span class="msg-actions">
+                        ${serverId && truncated ? `<button class="msg-action-btn" onclick="event.stopPropagation(); fetchFullContent('${messageId}')">Full</button>` : ''}
+                        <button class="msg-action-btn" onclick="event.stopPropagation(); copyMessage('${messageId}')">Copy</button>
+                        <button class="msg-action-btn" onclick="event.stopPropagation(); downloadMessage('${messageId}')">Save</button>
+                    </span>
+                </div>
+                <div class="message-content" id="content-${messageId}">
+                    <div class="xml-content">${highlightXML(xmlData)}</div>
+                </div>
+            `;
+            return li;
+        };
+
+        const toggleAutoScroll = () => {
+            autoScroll = !autoScroll;
+            const toggle = document.getElementById('autoscrollToggle');
+            toggle.classList.toggle('on', autoScroll);
+            if (autoScroll) messages.scrollTop = 0;
+        };
+
+        const toggleMessage = (messageId) => {
+            autoScroll = false;
+            document.getElementById('autoscrollToggle').classList.remove('on');
+
+            const content = document.getElementById(`content-${messageId}`);
+            const item = document.querySelector(`[data-message-id="${messageId}"]`);
+            content.classList.toggle('expanded');
+            item.classList.toggle('expanded');
+        };
+
+        const fetchFullContent = async (messageId) => {
+            const item = document.querySelector(`[data-message-id="${messageId}"]`);
+            const serverId = item.dataset.serverId;
+            if (!serverId) return;
+            try {
+                const resp = await fetch(`/api/messages/${currentFeed}/${serverId}/content`);
+                if (!resp.ok) { showToast('Failed to fetch'); return; }
+                const fullXml = await resp.text();
+                item.dataset.xml = fullXml;
+                // Update the expanded content
+                const contentDiv = document.getElementById(`content-${messageId}`);
+                contentDiv.querySelector('.xml-content').innerHTML = highlightXML(fullXml);
+                // Remove the PREVIEW badge and Full button
+                const badge = item.querySelector('.msg-truncated');
+                if (badge) badge.remove();
+                showToast('Full content loaded');
+            } catch (e) {
+                console.error('Fetch full content failed:', e);
+            }
+        };
+
+        const copyMessage = async (messageId) => {
+            const item = document.querySelector(`[data-message-id="${messageId}"]`);
+            let xml = item.dataset.xml;
+
+            // If truncated, fetch full content first
+            const serverId = item.dataset.serverId;
+            if (serverId && item.querySelector('.msg-truncated')) {
+                try {
+                    const resp = await fetch(`/api/messages/${currentFeed}/${serverId}/content`);
+                    if (resp.ok) xml = await resp.text();
+                } catch (e) { /* use preview */ }
+            }
+
+            try {
+                await navigator.clipboard.writeText(xml);
+                showToast('Copied to clipboard');
+            } catch (e) {
+                console.error('Copy failed:', e);
+            }
+        };
+
+        const downloadMessage = async (messageId) => {
+            const item = document.querySelector(`[data-message-id="${messageId}"]`);
+            let xml = item.dataset.xml;
+
+            // If truncated, fetch full content first
+            const serverId = item.dataset.serverId;
+            if (serverId && item.querySelector('.msg-truncated')) {
+                try {
+                    const resp = await fetch(`/api/messages/${currentFeed}/${serverId}/content`);
+                    if (resp.ok) {
+                        xml = await resp.text();
+                    } else {
+                        showToast('Failed to fetch full content');
+                        return;
+                    }
+                } catch (e) {
+                    showToast('Failed to fetch full content');
+                    return;
+                }
+            }
+
+            const ts = new Date().toISOString().replace(/[:.]/g, '-');
+            const blob = new Blob([xml], { type: 'application/xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ndov-${ts}.xml`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        };
+
+        const clearMessages = () => {
+            messages.innerHTML = '';
+            totalMessages = 0;
+            messageCounter = 0;
+            messageCountEl.innerHTML = '<strong>0</strong> msgs';
+        };
+
+        const showToast = (msg) => {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 1800);
+        };
+
+        // ── Envelope filter logic ──
+
+        const parseEnvelope = (envelope) => {
+            // Envelope format: /Operator/MessageType or similar
+            const parts = envelope.split('/').filter(Boolean);
+            return {
+                operator: parts[0] || '',
+                type: parts[1] || ''
+            };
+        };
+
+        const trackEnvelope = (envelope) => {
+            const { operator, type } = parseEnvelope(envelope);
+            if (operator) {
+                if (!knownOperators[operator]) {
+                    knownOperators[operator] = { count: 0, active: true };
+                }
+                knownOperators[operator].count++;
+            }
+            if (type) {
+                if (!knownTypes[type]) {
+                    knownTypes[type] = { count: 0, active: true };
+                }
+                knownTypes[type].count++;
+            }
+            renderFilters();
+        };
+
+        const renderFilters = () => {
+            const opContainer = document.getElementById('operatorFilters');
+            const typeContainer = document.getElementById('typeFilters');
+
+            renderFilterGroup(opContainer, knownOperators, 'op');
+            renderFilterGroup(typeContainer, knownTypes, 'type');
+        };
+
+        const renderFilterGroup = (container, items, prefix) => {
+            const sorted = Object.entries(items).sort((a, b) => a[0].localeCompare(b[0]));
+            // Only re-render if item count changed
+            if (container.children.length === sorted.length) {
+                // Just update counts
+                for (const [name, data] of sorted) {
+                    const countEl = container.querySelector(`[data-filter-count="${prefix}-${name}"]`);
+                    if (countEl) countEl.textContent = data.count;
+                }
+                return;
+            }
+            container.innerHTML = '';
+            for (const [name, data] of sorted) {
+                const label = document.createElement('label');
+                label.className = 'filter-item';
+                label.innerHTML = `
+                    <input type="checkbox" ${data.active ? 'checked' : ''} onchange="toggleFilter('${prefix}', '${name}', this.checked)">
+                    <span class="filter-item-label" title="${name}">${name}</span>
+                    <span class="filter-item-count" data-filter-count="${prefix}-${name}">${data.count}</span>
+                `;
+                container.appendChild(label);
+            }
+        };
+
+        const toggleFilter = (prefix, name, active) => {
+            const store = prefix === 'op' ? knownOperators : knownTypes;
+            if (store[name]) store[name].active = active;
+            applyFilters();
+        };
+
+        const applyFilters = () => {
+            document.querySelectorAll('.message-item').forEach(item => {
+                const envelope = item.dataset.envelope || '';
+                const { operator, type } = parseEnvelope(envelope);
+                const opOk = !operator || !knownOperators[operator] || knownOperators[operator].active;
+                const typeOk = !type || !knownTypes[type] || knownTypes[type].active;
+                item.classList.toggle('filtered-out', !(opOk && typeOk));
+            });
+        };
+
+        const selectAllFilters = () => {
+            for (const v of Object.values(knownOperators)) v.active = true;
+            for (const v of Object.values(knownTypes)) v.active = true;
+            renderFilters();
+            applyFilters();
+        };
+
+        const selectNoneFilters = () => {
+            for (const v of Object.values(knownOperators)) v.active = false;
+            for (const v of Object.values(knownTypes)) v.active = false;
+            renderFilters();
+            applyFilters();
+        };
+    </script>
+</body>
+</html>
